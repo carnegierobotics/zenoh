@@ -45,6 +45,7 @@ use super::{
 use crate::key_expr::KeyExpr;
 use crate::net::{
     protocol::{linkstate::LinkInfo, network::SuccessorEntry},
+    routing::dispatcher::gateway::Bound,
     runtime::Runtime,
 };
 
@@ -192,22 +193,35 @@ pub(crate) trait HatInterestTrait {
 
 pub(crate) trait HatPubSubTrait {
     #[allow(clippy::too_many_arguments)]
-    fn declare_subscription(
+    // REVIEW(fuzzypixelz): naming
+    fn propagate_subscription(
         &mut self,
         tables: &mut TablesData,
-        face: &mut Arc<FaceState>,
+        src_face: &mut Arc<FaceState>,
+        res: &mut Arc<Resource>,
+        sub_info: &SubscriberInfo,
+        send_declare: &mut SendDeclare,
+    );
+
+    #[allow(clippy::too_many_arguments)]
+    // REVIEW(fuzzypixelz): naming
+    fn register_subscription(
+        &mut self,
+        tables: &mut TablesData,
+        src_face: &mut Arc<FaceState>,
         id: SubscriberId,
         res: &mut Arc<Resource>,
         sub_info: &SubscriberInfo,
         node_id: NodeId,
         send_declare: &mut SendDeclare,
     );
+
     fn undeclare_subscription(
         &mut self,
         tables: &mut TablesData,
         face: &mut Arc<FaceState>,
         id: SubscriberId,
-        res: Option<Arc<Resource>>,
+        res: Option<Arc<Resource>>, // REVIEW(fuzzypixelz): can this be a borrow
         node_id: NodeId,
         send_declare: &mut SendDeclare,
     ) -> Option<Arc<Resource>>;
@@ -275,11 +289,15 @@ pub(crate) trait HatQueriesTrait {
     ) -> HashMap<usize, Arc<FaceState>>;
 }
 
-pub(crate) fn new_hat(whatami: WhatAmI, _config: &Config) -> Box<dyn HatTrait + Send + Sync> {
+pub(crate) fn new_hat(
+    whatami: WhatAmI,
+    _config: &Config,
+    bound: Bound,
+) -> Box<dyn HatTrait + Send + Sync> {
     match whatami {
-        WhatAmI::Client => Box::new(client::Hat::new()),
-        WhatAmI::Peer => Box::new(p2p_peer::Hat::new()),
-        WhatAmI::Router => Box::new(router::Hat::new()),
+        WhatAmI::Client => Box::new(client::Hat::new(bound)),
+        WhatAmI::Peer => Box::new(p2p_peer::Hat::new(bound)),
+        WhatAmI::Router => Box::new(router::Hat::new(bound)),
     }
 }
 
